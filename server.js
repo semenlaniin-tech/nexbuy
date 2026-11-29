@@ -520,6 +520,151 @@ app.get('/api/health', wrap(async (_req, res) => {
   });
 }));
 
+/* ============ ADMIN ============ */
+
+/* Споры: список */
+app.get('/api/admin/disputes', authRequired, staffRequired, wrap(async (req, res) => {
+  const rows = await all(
+    `SELECT d.id, d.price, d.created_at, d.status,
+            p.title AS product_title, p.image AS product_image,
+            ub.id AS buyer_id, ub.username AS buyer,
+            us.id AS seller_id, us.username AS seller
+     FROM deals d
+     JOIN products p ON p.id = d.product_id
+     JOIN users ub ON ub.id = d.buyer_id
+     JOIN users us ON us.id = d.seller_id
+     WHERE d.status = 'disputed'
+     ORDER BY d.id DESC LIMIT 200`
+  );
+  res.json({ disputes: rows });
+}));
+
+/* Спор: разрешение. action = 'payout' (продавцу) | 'refund' (покупателю) */
+app.post('/api/admin/disputes/:id/resolve', authRequired, staffRequired, wrap(async (req, res) => {
+  const dealId = Number(req.params.id);
+  if (!Number.isInteger(dealId) || dealId <= 0) fail(400, 'Некорректная сделка');
+  const action = (req.body?.action || '').toString();
+  const note = (req.body?.note || '').toString().trim().slice(0, 500);
+  if (action !== 'payout' && action !== 'refund') fail(400, 'action: payout или refund');
+
+  const result = await tx(async () => {
+    const d = await get('SELECT * FROM deals WHERE id = ?', [dealId]);
+    if (!d) fail(404, 'Сделка не найдена');
+
+    const newStatus = action === 'payout' ? 'completed' : 'refunded';
+    const claim = await run(
+      `UPDATE deals SET status = ? WHERE id = ? AND status = 'disputed'`,
+      [newStatus, d.id]
+    );
+    if (claim.changes !== 1) fail(409, 'Сделка уже не в споре');
+
+    if (action === 'payout') {
+      await run('UPDATE users SET balance = balance + ? WHERE id = ?', [d.price, d.seller_id]);
+      await run(
+        `INSERT INTO transactions (user_id, amount, type, note) VALUES (?, ?, 'escrow_release', ?)`,
+        [d.seller_id, d.price, `Спор по сделке #${d.id} решён в пользу продавца`]
+      );
+    } else {
+      await run('UPDATE users SET balance = balance + ? WHERE id = ?', [d.price, d.buyer_id]);
+      await run(
+        `INSERT INTO transactions (user_id, amount, type, note) VALUES (?, ?, 'escrow_refund', ?)`,
+        [d.buyer_id, d.price, `Возврат по спору #${d.id}`]
+      );
+    }
+
+    const messageText = action === 'payout'
+      ? `Спор по сделке #${d.id} закрыт: средства (${d.price} ₽) переведены продавцу. ${note}`.trim()
+      : `Спор по сделке #${d.id} закрыт: средства (${d.price} ₽) возвращены покупателю. ${note}`.trim();
+
+    await run(
+      `INSERT INTO support_messages (user_id, text, from_support, staff_id, read_by_staff)
+       VALUES (?, ?, 1, ?, 1)`,
+      [d.buyer_id, messageText, req.user.id]
+    );
+    await run(
+      `INSERT INTO support_messages (user_id, text, from_support, staff_id, read_by_staff)
+       VALUES (?, ?, 1, ?, 1)`,
+      [d.seller_id, messageText, req.user.id]
+    );
+
+    await run(
+      `INSERT INTO admin_log (actor_id, action, target_user_id, detail) VALUES (?, ?, ?, ?)`,
+      [req.user.id, 'dispute_' + action, d.buyer_id, `deal #${d.id}, ${d.price} ₽. ${note}`.slice(0, 500)]
+    );
+
+    return { dealId: d.id, status: newStatus, amount: d.price };
+  });
+
+  res.json({ success: true, ...result });
+}));
+
+/* Юзеры: список + поиск */
+app.get('/api/admin/users', authRequired, staffRequired, wrap(async (req, res) => {
+  const q = (req.query.q || '').toString().trim();
+  const limit = Math.min(Number(req.query.limit) || 100, 300);
+  let rows;
+  if (q) {
+    rows = await all(
+      `SELECT id, username, balance, role, avatar, created_at
+       FROM users WHERE username LIKE ? ORDER BY id ASC LIMIT ?`,
+      ['%' + q + '%', limit]
+    );
+  } else {
+    rows = await all(
+      `SELECT id, username, balance, role, avatar, created_at
+       FROM users ORDER BY id ASC LIMIT ?`,
+      [limit]
+    );
+  }
+  res.json({ users: rows });
+}));
+
+/* Смена роли — только owner */
+app.post('/api/admin/users/:id/role', authRequired, ownerRequired, wrap(async (req, res) => {
+  const userId = Number(req.params.id);
+  if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
+  const role = (req.body?.role || '').toString();
+  if (!['user', 'admin', 'owner'].includes(role)) fail(400, 'role: user | admin | owner');
+  if (userId === req.user.id && role !== 'owner')
+    fail(400, 'Нельзя снять owner с самого себя');
+  const u = await get('SELECT id, username, role FROM users WHERE id = ?', [userId]);
+  if (!u) fail(404, 'Пользователь не найден');
+  await run('UPDATE users SET role = ? WHERE id = ?', [role, userId]);
+  await run(
+    `INSERT INTO admin_log (actor_id, action, target_user_id, detail) VALUES (?, ?, ?, ?)`,
+    [req.user.id, 'set_role', userId, `${u.role || 'user'} → ${role}`]
+  );
+  res.json({ success: true, user: { id: u.id, username: u.username, role } });
+}));
+
+/* Изменение баланса — только owner */
+app.post('/api/admin/users/:id/balance', authRequired, ownerRequired, wrap(async (req, res) => {
+  const userId = Number(req.params.id);
+  if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
+  const amount = Math.round(Number(req.body?.amount));
+  if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1_000_000)
+    fail(400, 'Сумма от -1 000 000 до 1 000 000, не 0');
+  const note = (req.body?.note || '').toString().trim().slice(0, 200) || 'Корректировка администратором';
+
+  const out = await tx(async () => {
+    const u = await get('SELECT id, username, balance FROM users WHERE id = ?', [userId]);
+    if (!u) fail(404, 'Пользователь не найден');
+    if (amount < 0 && u.balance + amount < 0) fail(400, 'Недостаточно средств у пользователя');
+    await run('UPDATE users SET balance = balance + ? WHERE id = ?', [amount, userId]);
+    await run(
+      `INSERT INTO transactions (user_id, amount, type, note) VALUES (?, ?, 'admin_adjust', ?)`,
+      [userId, amount, note]
+    );
+    await run(
+      `INSERT INTO admin_log (actor_id, action, target_user_id, detail) VALUES (?, ?, ?, ?)`,
+      [req.user.id, 'balance_adjust', userId, `${amount > 0 ? '+' : ''}${amount} ₽. ${note}`.slice(0, 500)]
+    );
+    const fresh = await get('SELECT balance FROM users WHERE id = ?', [userId]);
+    return { userId, balance: fresh.balance };
+  });
+  res.json({ success: true, ...out });
+}));
+
 /* ============ ERROR HANDLER (последний) ============ */
 app.use((err, _req, res, _next) => {
   if (err instanceof HttpError) return res.status(err.code).json({ error: err.message });
