@@ -156,6 +156,25 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
   .modal-content { padding: 20px; }
   .support-fab { bottom: 20px; right: 20px; width: 50px; height: 50px; }
 }
+/* staff support (admin/owner) */
+.btn-header.staff { background: var(--accent); color: #000; align-items: center; gap: 6px; }
+.staff-support { max-width: 900px; height: 640px; padding: 0; display: flex; overflow: hidden; }
+.staff-sidebar { width: 280px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: #15151b; }
+.staff-sidebar h3 { padding: 15px 20px; margin: 0; font-size: 15px; border-bottom: 1px solid var(--border); color: var(--text-muted); }
+.staff-threads { flex: 1; overflow-y: auto; }
+.staff-thread { padding: 12px 18px; border-bottom: 1px solid #202028; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.staff-thread:hover { background: #1c1c24; }
+.staff-thread.active { background: rgba(0,210,255,.1); border-left: 3px solid var(--accent); }
+.staff-thread-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.staff-thread .name { font-weight: 700; font-size: 14px; }
+.staff-thread .preview { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.staff-thread .badge { background: var(--danger); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 700; }
+.staff-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.staff-empty { margin: auto; color: var(--text-muted); text-align: center; padding: 20px; font-size: 13px; }
+@media (max-width: 768px) {
+  .staff-support { flex-direction: column; height: 85vh; }
+  .staff-sidebar { width: 100%; max-height: 38%; border-right: none; border-bottom: 1px solid var(--border); }
+}
 </style>
 </head>
 <body>
@@ -348,7 +367,35 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
       <button onclick="sendSupportMessage()"><i class="fas fa-paper-plane"></i></button>
     </div>
   </div>
+</div><!-- === STAFF SUPPORT === -->
+<div class="modal" id="staffSupportModal">
+  <div class="modal-content staff-support">
+    <button class="close" onclick="closeStaffSupport()">&times;</button>
+    <div class="staff-sidebar">
+      <h3>Очередь обращений</h3>
+      <div class="staff-threads" id="staffThreads">
+        <p class="staff-empty">Загрузка…</p>
+      </div>
+    </div>
+    <div class="staff-main">
+      <div class="chat-header" id="staffChatHeader" style="background:#1c1c24;">
+        <div class="chat-avatar" style="background:var(--primary); color:#fff;">?</div>
+        <div>
+          <div style="font-weight:700;">Выберите обращение</div>
+          <div style="font-size:12px; color:var(--text-muted);">Список — слева</div>
+        </div>
+      </div>
+      <div class="chat-messages" id="staffMessages" style="flex:1;">
+        <p class="staff-empty">Ничего не выбрано</p>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" id="staffInput" placeholder="Ответ пользователю..." disabled onkeypress="if(event.key==='Enter')sendStaffMessage()">
+        <button id="staffSendBtn" disabled onclick="sendStaffMessage()"><i class="fas fa-paper-plane"></i></button>
+      </div>
+    </div>
+  </div>
 </div>
+
 <script>
 /* ============================================================
    API-слой
@@ -961,6 +1008,178 @@ async function sendSupportMessage() {
     await api('/api/support/messages', { method: 'POST', body: { text } });
     await loadSupportMessages();
   } catch (e) { showToast(e.message, 'error'); }
+}
+
+/* ================= STAFF SUPPORT ================= */
+let staffPollId = null;
+let staffCurrentUserId = null;
+
+function isStaff() {
+  return !!(me && (me.role === 'admin' || me.role === 'owner'));
+}
+
+function ensureStaffBtn() {
+  let btn = document.getElementById('staffBtn');
+  if (btn) return btn;
+  const actions = document.querySelector('.user-actions');
+  if (!actions) return null;
+  btn = document.createElement('button');
+  btn.id = 'staffBtn';
+  btn.className = 'btn-header staff';
+  btn.style.display = 'none';
+  btn.innerHTML = '<i class="fas fa-headset"></i> <span>Поддержка</span>';
+  btn.onclick = openStaffSupport;
+  const balance = document.getElementById('headerBalance');
+  if (balance && balance.parentNode === actions) actions.insertBefore(btn, balance);
+  else actions.appendChild(btn);
+  return btn;
+}
+
+function updateStaffVisibility() {
+  const btn = ensureStaffBtn();
+  if (btn) btn.style.display = isStaff() ? 'flex' : 'none';
+}
+
+async function openStaffSupport() {
+  if (!isStaff()) return showToast('Недостаточно прав', 'error');
+  openModal('staffSupportModal');
+  await loadStaffThreads();
+  clearInterval(staffPollId);
+  staffPollId = setInterval(() => {
+    const m = document.getElementById('staffSupportModal');
+    if (!m || m.style.display !== 'flex') { clearInterval(staffPollId); staffPollId = null; return; }
+    loadStaffThreads();
+    if (staffCurrentUserId) loadStaffMessagesOnly(staffCurrentUserId);
+  }, 5000);
+}
+
+function closeStaffSupport() {
+  clearInterval(staffPollId);
+  staffPollId = null;
+  staffCurrentUserId = null;
+  closeModal('staffSupportModal');
+}
+
+async function loadStaffThreads() {
+  try {
+    const data = await api('/api/support/threads');
+    const threads = toList(data, 'threads');
+    const box = document.getElementById('staffThreads');
+    if (!box) return;
+    if (!threads.length) {
+      box.innerHTML = '<p class="staff-empty">Обращений пока нет</p>';
+      return;
+    }
+    box.innerHTML = '';
+    for (const t of threads) {
+      const el = document.createElement('div');
+      el.className = 'staff-thread' + (Number(t.user_id) === Number(staffCurrentUserId) ? ' active' : '');
+      el.onclick = () => openStaffThread(t.user_id);
+      const top = document.createElement('div');
+      top.className = 'staff-thread-top';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = t.username;
+      top.appendChild(name);
+      if (Number(t.unread) > 0) {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = t.unread;
+        top.appendChild(b);
+      }
+      const prev = document.createElement('div');
+      prev.className = 'preview';
+      prev.textContent = t.last_text || '';
+      el.appendChild(top);
+      el.appendChild(prev);
+      box.appendChild(el);
+    }
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function openStaffThread(userId) {
+  staffCurrentUserId = Number(userId);
+  try {
+    const data = await api('/api/support/threads/' + staffCurrentUserId);
+    const head = document.getElementById('staffChatHeader');
+    if (head && data.user) {
+      head.innerHTML = '';
+      const av = document.createElement('div');
+      av.className = 'chat-avatar';
+      av.style.background = 'var(--primary)';
+      av.style.color = '#fff';
+      av.textContent = (data.user.username || '?').charAt(0).toUpperCase();
+      const info = document.createElement('div');
+      const nm = document.createElement('div');
+      nm.style.fontWeight = '700';
+      nm.textContent = data.user.username + ' (#' + data.user.id + ')';
+      const sub = document.createElement('div');
+      sub.style.fontSize = '12px';
+      sub.style.color = 'var(--text-muted)';
+      sub.textContent = 'Баланс: ' + data.user.balance + ' ₽';
+      info.appendChild(nm);
+      info.appendChild(sub);
+      head.appendChild(av);
+      head.appendChild(info);
+    }
+    renderStaffMessages(data.messages);
+    const inp = document.getElementById('staffInput');
+    const btn = document.getElementById('staffSendBtn');
+    if (inp) inp.disabled = false;
+    if (btn) btn.disabled = false;
+    await loadStaffThreads();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function loadStaffMessagesOnly(userId) {
+  try {
+    const data = await api('/api/support/threads/' + userId);
+    renderStaffMessages(data.messages);
+  } catch (e) {}
+}
+
+function renderStaffMessages(messages) {
+  const box = document.getElementById('staffMessages');
+  if (!box) return;
+  const list = toList(messages, 'messages');
+  box.innerHTML = '';
+  if (!list.length) {
+    const p = document.createElement('p');
+    p.className = 'staff-empty';
+    p.textContent = 'Сообщений нет';
+    box.appendChild(p);
+    return;
+  }
+  for (const m of list) {
+    const el = document.createElement('div');
+    el.className = 'message ' + (m.from_support ? 'support' : 'buyer');
+    el.textContent = m.text;
+    box.appendChild(el);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendStaffMessage() {
+  if (!staffCurrentUserId) return;
+  const input = document.getElementById('staffInput');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  try {
+    await api('/api/support/threads/' + staffCurrentUserId, { method: 'POST', body: { text } });
+    await loadStaffMessagesOnly(staffCurrentUserId);
+    await loadStaffThreads();
+  } catch (e) {
+    showToast(e.message, 'error');
+    input.value = text;
+  }
+}
+
+/* Кнопка «Поддержка» в шапке — появляется только у admin/owner */
+if (typeof updateHeader === 'function') {
+  const _origUpdateHeader = updateHeader;
+  updateHeader = function () { _origUpdateHeader(); updateStaffVisibility(); };
 }
 
 /* ============================================================

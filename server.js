@@ -464,6 +464,51 @@ app.post('/api/support/messages', authRequired, wrap(async (req, res) => {
   res.json({ id: r.lastID });
 }));
 
+/* ============ SUPPORT: STAFF ============ */
+app.get('/api/support/threads', authRequired, staffRequired, wrap(async (req, res) => {
+  const rows = await all(
+    'SELECT m.user_id, u.username, MAX(m.created_at) AS last_at, ' +
+    'SUM(CASE WHEN m.from_support = 0 AND m.read_by_staff = 0 THEN 1 ELSE 0 END) AS unread, ' +
+    '(SELECT text FROM support_messages x WHERE x.user_id = m.user_id ORDER BY x.id DESC LIMIT 1) AS last_text ' +
+    'FROM support_messages m JOIN users u ON u.id = m.user_id ' +
+    'GROUP BY m.user_id, u.username ORDER BY unread DESC, last_at DESC LIMIT 200'
+  );
+  res.json({ threads: rows });
+}));
+
+app.get('/api/support/threads/:userId', authRequired, staffRequired, wrap(async (req, res) => {
+  const userId = Number(req.params.userId);
+  if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
+  const u = await get('SELECT id, username, avatar, balance, role, created_at FROM users WHERE id = ?', [userId]);
+  if (!u) fail(404, 'Пользователь не найден');
+  const messages = await all(
+    'SELECT id, text, from_support, created_at, staff_id, read_by_staff FROM support_messages WHERE user_id = ? ORDER BY id ASC LIMIT 1000',
+    [userId]
+  );
+  await run('UPDATE support_messages SET read_by_staff = 1 WHERE user_id = ? AND from_support = 0 AND read_by_staff = 0', [userId]);
+  res.json({ user: u, messages });
+}));
+
+app.post('/api/support/threads/:userId', authRequired, staffRequired, wrap(async (req, res) => {
+  const userId = Number(req.params.userId);
+  if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
+  const text = (req.body?.text || '').toString().trim();
+  if (!text || text.length > 2000) fail(400, 'Сообщение 1-2000 символов');
+  const u = await get('SELECT id FROM users WHERE id = ?', [userId]);
+  if (!u) fail(404, 'Пользователь не найден');
+  const r = await run(
+    'INSERT INTO support_messages (user_id, text, from_support, staff_id, read_by_staff) VALUES (?, ?, 1, ?, 1)',
+    [userId, text, req.user.id]
+  );
+  await run(
+    'INSERT INTO admin_log (actor_id, action, target_user_id, detail) VALUES (?, ?, ?, ?)',
+    [req.user.id, 'support_reply', userId, text.slice(0, 200)]
+  );
+  const row = await get('SELECT id, text, from_support, created_at, staff_id FROM support_messages WHERE id = ?', [r.lastID]);
+  res.json({ message: row });
+}));
+
+
 /* ============ HEALTH ============ */
 app.get('/api/health', wrap(async (_req, res) => {
   const r = await get('SELECT 1 AS ok');
