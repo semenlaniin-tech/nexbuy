@@ -199,6 +199,33 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .role-badge.owner { background: rgba(0,210,255,.2); color: var(--accent); }
 .role-badge.admin { background: rgba(255,193,7,.2); color: #ffc107; }
 @media (max-width: 768px) { .admin-panel { height: 85vh; } }
+
+/* ===== MOBILE HEADER FIX v2 ===== */
+html { overflow-x: clip; }
+@media (max-width: 768px) {
+  .header { padding: 8px 10px; gap: 8px; flex-wrap: wrap; }
+  .logo { font-size: 20px; }
+  .user-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+  .user-actions > * { flex-shrink: 0; }
+  .btn-header { padding: 10px 12px; font-size: 13px; min-height: 38px; }
+  .btn-header span { display: none; }
+  .balance { white-space: nowrap; padding: 8px 12px; font-size: 13px; min-height: 38px; display: inline-flex; align-items: center; gap: 5px; }
+  .header-avatar { width: 36px; height: 36px; font-size: 15px; }
+  .search-bar { order: 3; width: 100%; max-width: none; margin-top: 8px; padding: 8px 14px; }
+  .categories { padding: 0 12px 20px; gap: 10px; scrollbar-width: none; -ms-overflow-style: none; }
+  .categories::-webkit-scrollbar { display: none; }
+  .category { min-width: 82px; padding: 12px 12px; flex-shrink: 0; }
+  .category i { font-size: 20px; }
+  .category span { font-size: 12px; }
+  .banner { margin: 12px; padding: 24px 16px; }
+  .banner h1 { font-size: 24px; }
+}
+@media (max-width: 380px) {
+  .btn-header { padding: 9px 10px; font-size: 12px; }
+  .balance { padding: 7px 10px; font-size: 12px; }
+  .header-avatar { width: 32px; height: 32px; font-size: 13px; }
+}
+
 </style>
 </head>
 <body>
