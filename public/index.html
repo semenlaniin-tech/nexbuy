@@ -361,6 +361,15 @@ let chatPollId    = null;
 let supportPollId = null;
 
 async function api(path, { method = 'GET', body, form } = {}) {
+/* Ответ API → всегда массив. Спасает от {} при пустом теле/таймауте */
+function toList(data, ...keys) {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object') return [];
+  for (const k of keys) if (Array.isArray(data[k])) return data[k];
+  if (Array.isArray(data.items)) return data.items;
+  if (Array.isArray(data.data)) return data.data;
+  return [];
+}
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   let payload;
@@ -496,7 +505,7 @@ async function loadProducts(query = '', category = activeCategory) {
   const grid = document.getElementById('productsGrid');
   grid.innerHTML = '<p class="empty">Загрузка…</p>';
   try {
-    const qs = new URLSearchParams({ q: query, category }).toString();
+    const list = toList(await api('/api/products?' + qs), 'products');
     const list = await api('/api/products?' + qs);
     renderProducts(list);
   } catch (e) {
@@ -504,8 +513,9 @@ async function loadProducts(query = '', category = activeCategory) {
     showToast(e.message, 'error');
   }
 }
-
-function renderProducts(list) {
+ function renderProducts(list) {
+ list = toList(list, 'products');
+  const grid = document.getElementById('productsGrid');
   const grid = document.getElementById('productsGrid');
   grid.innerHTML = '';
   if (!list.length) {
@@ -708,7 +718,7 @@ async function loadHistory() {
   const box = document.getElementById('historyList');
   box.innerHTML = '<div class="list-row">Загрузка…</div>';
   try {
-    const rows = await api('/api/history');
+    const rows = toList(await api('/api/history'), 'transactions', 'history');
     box.innerHTML = rows.length ? '' : '<p style="text-align:center;color:var(--text-muted);">Пусто</p>';
     for (const h of rows) {
       const row = document.createElement('div');
@@ -733,7 +743,7 @@ async function loadDeals() {
   const box = document.getElementById('dealsList');
   box.innerHTML = '<div class="list-row">Загрузка…</div>';
   try {
-    const rows = await api('/api/deals');
+    const rows = toList(await api('/api/deals'), 'deals');
     box.innerHTML = rows.length ? '' : '<p style="text-align:center;color:var(--text-muted);">Нет сделок</p>';
     for (const d of rows) {
       const role = d.buyer_id === me.id ? 'Покупка' : 'Продажа';
@@ -762,7 +772,7 @@ async function loadMyProducts() {
   const box = document.getElementById('myProductsList');
   box.innerHTML = '<div class="list-row">Загрузка…</div>';
   try {
-    const rows = await api('/api/my/products');
+    const rows = toList(await api('/api/my/products'), 'products');
     box.innerHTML = rows.length ? '' : '<p style="text-align:center;color:var(--text-muted);">Нет товаров</p>';
     for (const p of rows) {
       const row = document.createElement('div');
