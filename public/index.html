@@ -360,7 +360,6 @@ let currentDeal   = null;
 let chatPollId    = null;
 let supportPollId = null;
 
-async function api(path, { method = 'GET', body, form } = {}) {
 /* Ответ API → всегда массив. Спасает от {} при пустом теле/таймауте */
 function toList(data, ...keys) {
   if (Array.isArray(data)) return data;
@@ -370,6 +369,8 @@ function toList(data, ...keys) {
   if (Array.isArray(data.data)) return data.data;
   return [];
 }
+
+async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   let payload;
@@ -505,8 +506,8 @@ async function loadProducts(query = '', category = activeCategory) {
   const grid = document.getElementById('productsGrid');
   grid.innerHTML = '<p class="empty">Загрузка…</p>';
   try {
+    const qs = new URLSearchParams({ q: query, category }).toString();
     const list = toList(await api('/api/products?' + qs), 'products');
-    const list = await api('/api/products?' + qs);
     renderProducts(list);
   } catch (e) {
     grid.innerHTML = '<p class="empty">Не удалось загрузить товары</p>';
@@ -515,7 +516,6 @@ async function loadProducts(query = '', category = activeCategory) {
 }
  function renderProducts(list) {
  list = toList(list, 'products');
-  const grid = document.getElementById('productsGrid');
   const grid = document.getElementById('productsGrid');
   grid.innerHTML = '';
   if (!list.length) {
