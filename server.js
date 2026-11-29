@@ -12,6 +12,7 @@ const rateLimit = require('express-rate-limit');
 const { run, get, all, tx } = require('./db');
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -79,6 +80,16 @@ function authRequired(req, res, next) {
     res.status(401).json({ error: 'Недействительный токен' });
   }
 }
+
+const requireRole = (...roles) => async (req, res, next) => {
+  const row = await get("SELECT role FROM users WHERE id = ?", [req.user.id]);
+  const role = (row && row.role) || "user";
+  if (!roles.includes(role)) return res.status(403).json({ error: "Недостаточно прав" });
+  req.user.role = role;
+  next();
+};
+const staffRequired = requireRole("admin", "owner");
+const ownerRequired = requireRole("owner");
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -185,12 +196,12 @@ app.post('/api/login', authLimiter, wrap(async (req, res) => {
   if (!ok) fail(401, 'Неверный логин или пароль');
   res.json({
     token: signToken(u),
-    user: { id: u.id, username: u.username, balance: u.balance, avatar: u.avatar },
+    user: { id: u.id, username: u.username, balance: u.balance, avatar: u.avatar, role: u.role || "user" },
   });
 }));
 
 app.get('/api/me', authRequired, wrap(async (req, res) => {
-  const u = await get('SELECT id, username, balance, avatar, telegram_id FROM users WHERE id = ?', [req.user.id]);
+  const u = await get('SELECT id, username, balance, avatar, telegram_id, role FROM users WHERE id = ?', [req.user.id]);
   if (!u) fail(401, 'Пользователь не найден');
   res.json({ user: u });
 }));
