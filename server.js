@@ -486,7 +486,12 @@ app.get('/api/support/threads/:userId', authRequired, staffRequired, wrap(async 
     [userId]
   );
   await run('UPDATE support_messages SET read_by_staff = 1 WHERE user_id = ? AND from_support = 0 AND read_by_staff = 0', [userId]);
-  res.json({ user: u, messages });
+    /* dealsForThreadOK */
+  const deals = await all(
+    'SELECT d.id, d.price, d.status, d.buyer_id, d.seller_id, p.title AS product_title, ub.username AS buyer, us.username AS seller FROM deals d JOIN products p ON p.id = d.product_id JOIN users ub ON ub.id = d.buyer_id JOIN users us ON us.id = d.seller_id WHERE d.buyer_id = ? OR d.seller_id = ? ORDER BY d.id DESC LIMIT 10',
+    [userId, userId]
+  );
+  res.json({ user: u, messages, deals });
 }));
 
 app.post('/api/support/threads/:userId', authRequired, staffRequired, wrap(async (req, res) => {

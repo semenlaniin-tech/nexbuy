@@ -7,12 +7,40 @@ if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
   process.exit(1);
 }
 
-const client = createClient({
-  url: process.env.TURSO_DATABASE_URL,
-  authToken: process.env.TURSO_AUTH_TOKEN,
-});
+function makeClient() {
+  return createClient({
+    url: process.env.TURSO_DATABASE_URL,
+    authToken: process.env.TURSO_AUTH_TOKEN,
+  });
+}
 
+let client = makeClient();
 const als = new AsyncLocalStorage();
+
+/* Пересоздать клиент — спасение от «отравленных» keep-alive соединений */
+async function resetClient() {
+  try { await client.close?.(); } catch {}
+  client = makeClient();
+  console.warn('[db] client recreated');
+}
+
+const QUERY_TIMEOUT_MS = 12000;
+
+/* Обёртка над execute с таймаутом. Возврат при таймауте → код ETIMEDOUT,
+   срабатывает withRetry, клиент пересоздаётся, следующий attempt идёт на новом. */
+async function execWithTimeout(exec, sql, args) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(Object.assign(new Error('db query timeout'), { code: 'ETIMEDOUT' }));
+    }, QUERY_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([exec.execute({ sql, args }), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /* ===== retry для сетевых флапов ===== */
 const RETRY_CODES = new Set([
@@ -41,31 +69,35 @@ async function withRetry(fn, attempts = 3) {
       return await fn();
     } catch (e) {
       lastErr = e;
+      const code = e.cause?.code || e.code || '';
+      /* На таймауте сразу пересоздаём клиент — старый сокет уже не оживёт */
+      if (code === 'ETIMEDOUT' || code === 'UND_ERR_HEADERS_TIMEOUT' || /timeout/i.test(e.message || '')) {
+        await resetClient();
+      }
       if (!isNetworkError(e) || i === attempts - 1) throw e;
-      const wait = 200 * Math.pow(2, i); // 200, 400, 800 мс
-      console.warn(`[db] retry ${i + 1}/${attempts - 1} in ${wait}ms (${e.cause?.code || e.code || e.message})`);
+      const wait = 200 * Math.pow(2, i);
+      console.warn(`[db] retry ${i + 1}/${attempts - 1} in ${wait}ms (${code || e.message})`);
       await new Promise((r) => setTimeout(r, wait));
     }
   }
   throw lastErr;
 }
 
-/* ===== запросы с retry (кроме writes внутри tx) ===== */
+/* ===== запросы ===== */
 const run = async (sql, p = []) => {
   const inTx = Boolean(als.getStore());
   const exec = als.getStore() || client;
   const attempt = async () => {
-    const r = await exec.execute({ sql, args: p });
+    const r = await execWithTimeout(exec, sql, p);
     return { lastID: Number(r.lastInsertRowid ?? 0), changes: Number(r.rowsAffected ?? 0) };
   };
-  /* внутри tx — без retry: запрос мог частично примениться */
   return inTx ? attempt() : withRetry(attempt);
 };
 
 const get = async (sql, p = []) => {
   const exec = als.getStore() || client;
   return withRetry(async () => {
-    const r = await exec.execute({ sql, args: p });
+    const r = await execWithTimeout(exec, sql, p);
     return r.rows[0];
   });
 };
@@ -73,7 +105,7 @@ const get = async (sql, p = []) => {
 const all = async (sql, p = []) => {
   const exec = als.getStore() || client;
   return withRetry(async () => {
-    const r = await exec.execute({ sql, args: p });
+    const r = await execWithTimeout(exec, sql, p);
     return r.rows;
   });
 };

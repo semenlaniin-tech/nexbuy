@@ -241,6 +241,18 @@ html { overflow-x: clip; }
   .staff-support .close { top: 8px; right: 8px; }
 }
 
+/* заказы пользователя в чате поддержки */
+.staff-deals { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px; background: #121216; border-bottom: 1px solid var(--border); flex-shrink: 0; scrollbar-width: none; }
+.staff-deals::-webkit-scrollbar { display: none; }
+.staff-deals:empty { display: none; }
+.deal-chip { flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding: 7px 11px; border-radius: 8px; background: #1c1c24; border: 1px solid var(--border); min-width: 130px; max-width: 170px; }
+.deal-chip .line1 { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: #fff; }
+.deal-chip .amt { color: var(--accent); }
+.deal-chip .who { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deal-chip.held { border-color: rgba(255,193,7,.45); }
+.deal-chip.completed { border-color: rgba(46,204,113,.45); }
+.deal-chip.disputed { border-color: rgba(255,71,87,.55); }
+.deal-chip.refunded { border-color: rgba(0,210,255,.45); }
 </style>
 </head>
 <body>
@@ -476,7 +488,8 @@ html { overflow-x: clip; }
           <div style="font-size:12px; color:var(--text-muted);">Список — слева</div>
         </div>
       </div>
-      <div class="chat-messages" id="staffMessages" style="flex:1;">
+      <div class="staff-deals" id="staffDeals"></div>
+    <div class="chat-messages" id="staffMessages" style="flex:1;">
         <p class="staff-empty">Ничего не выбрано</p>
       </div>
       <div class="chat-input-area">
@@ -1436,12 +1449,47 @@ async function openStaffThread(userId) {
       head.appendChild(info);
     }
     renderStaffMessages(data.messages);
+    renderStaffDeals(data.deals, data.user && data.user.id);
     const inp = document.getElementById('staffInput');
     const btn = document.getElementById('staffSendBtn');
     if (inp) inp.disabled = false;
     if (btn) btn.disabled = false;
     await loadStaffThreads();
   } catch (e) { showToast(e.message, 'error'); }
+}
+
+/* Последние заказы пользователя — контекст для поддержки */
+const DEAL_STATUS_RU = { held: 'в работе', completed: 'завершена', disputed: 'спор', refunded: 'возврат' };
+
+function renderStaffDeals(deals, userId) {
+  const box = document.getElementById('staffDeals');
+  if (!box) return;
+  const list = toList(deals, 'deals');
+  box.innerHTML = '';
+  if (!list.length) return;
+  for (const d of list) {
+    const chip = document.createElement('div');
+    chip.className = 'deal-chip ' + (d.status || '');
+    const l1 = document.createElement('div');
+    l1.className = 'line1';
+    const idSpan = document.createElement('span');
+    idSpan.textContent = '#' + d.id;
+    const amt = document.createElement('span');
+    amt.className = 'amt';
+    amt.textContent = d.price + ' ₽';
+    l1.appendChild(idSpan);
+    l1.appendChild(amt);
+    const tt = document.createElement('div');
+    tt.className = 'who';
+    tt.textContent = d.product_title || '';
+    const st = document.createElement('div');
+    st.className = 'who';
+    st.textContent = (DEAL_STATUS_RU[d.status] || d.status || '') + ' · ' + (Number(d.buyer_id) === Number(userId) ? 'покупатель' : 'продавец');
+    chip.appendChild(l1);
+    chip.appendChild(tt);
+    chip.appendChild(st);
+    box.appendChild(chip);
+  }
 }
 
 async function loadStaffMessagesOnly(userId) {
