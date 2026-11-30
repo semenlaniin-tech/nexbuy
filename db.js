@@ -86,26 +86,26 @@ async function withRetry(fn, attempts = 3) {
 /* ===== запросы ===== */
 const run = async (sql, p = []) => {
   const inTx = Boolean(als.getStore());
-  const exec = als.getStore() || client;
+  const currentExecutor = () => als.getStore() || client;
   const attempt = async () => {
-    const r = await execWithTimeout(exec, sql, p);
+    const r = await execWithTimeout(currentExecutor(), sql, p);
     return { lastID: Number(r.lastInsertRowid ?? 0), changes: Number(r.rowsAffected ?? 0) };
   };
   return inTx ? attempt() : withRetry(attempt);
 };
 
 const get = async (sql, p = []) => {
-  const exec = als.getStore() || client;
+  const currentExecutor = () => als.getStore() || client;
   return withRetry(async () => {
-    const r = await execWithTimeout(exec, sql, p);
+    const r = await execWithTimeout(currentExecutor(), sql, p);
     return r.rows[0];
   });
 };
 
 const all = async (sql, p = []) => {
-  const exec = als.getStore() || client;
+  const currentExecutor = () => als.getStore() || client;
   return withRetry(async () => {
-    const r = await execWithTimeout(exec, sql, p);
+    const r = await execWithTimeout(currentExecutor(), sql, p);
     return r.rows;
   });
 };

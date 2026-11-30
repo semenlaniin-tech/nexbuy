@@ -681,7 +681,7 @@ app.use((err, _req, res, _next) => {
 
 /* ============ ФИНАЛ ============ */
 if (require.main === module) {
-  initDb()
+  ensureDb()
     .then(() => app.listen(PORT, () => console.log(`✅ http://localhost:${PORT}`)))
     .catch((e) => { console.error('DB init failed:', e); process.exit(1); });
 }
