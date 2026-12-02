@@ -250,6 +250,7 @@ app.get('/api/my/products', authRequired, wrap(async (req, res) => {
 }));
 
 app.post('/api/products', authRequired, upload.single('image'), wrap(async (req, res) => {
+  if (await isBlocked(req.user.id)) fail(403, 'Аккаунт заблокирован');
   const { title, price, description, category } = req.body || {};
   if (typeof title !== 'string' || title.trim().length < 3 || title.trim().length > 100)
     fail(400, 'Название 3-100 символов');
@@ -270,6 +271,7 @@ app.post('/api/products', authRequired, upload.single('image'), wrap(async (req,
 
 /* ============ BUY (escrow) ============ */
 app.post('/api/products/:id/buy', authRequired, wrap(async (req, res) => {
+  if (await isBlocked(req.user.id)) fail(403, 'Аккаунт заблокирован');
   const productId = Number(req.params.id);
   const result = await tx(async () => {
     const p = await get('SELECT * FROM products WHERE id = ?', [productId]);
@@ -448,13 +450,14 @@ app.get('/api/history', authRequired, wrap(async (req, res) => {
 /* ============ SUPPORT ============ */
 app.get('/api/support/messages', authRequired, wrap(async (req, res) => {
   const rows = await all(
-    'SELECT id, text, from_support, created_at FROM support_messages WHERE user_id = ? ORDER BY id ASC LIMIT 500',
+    "SELECT id, CASE WHEN is_hidden = 1 THEN 'Сообщение скрыто модератором' ELSE text END AS text, from_support, created_at FROM support_messages WHERE user_id = ? ORDER BY id ASC LIMIT 500",
     [req.user.id]
   );
   res.json({ messages: rows });
 }));
 
 app.post('/api/support/messages', authRequired, wrap(async (req, res) => {
+  if (await isBlocked(req.user.id)) fail(403, 'Аккаунт заблокирован');
   const text = (req.body?.text || '').toString().trim();
   if (!text || text.length > 2000) fail(400, 'Сообщение 1-2000 символов');
   const r = await run(
@@ -479,10 +482,10 @@ app.get('/api/support/threads', authRequired, staffRequired, wrap(async (req, re
 app.get('/api/support/threads/:userId', authRequired, staffRequired, wrap(async (req, res) => {
   const userId = Number(req.params.userId);
   if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
-  const u = await get('SELECT id, username, avatar, balance, role, created_at FROM users WHERE id = ?', [userId]);
+  const u = await get('SELECT id, username, avatar, balance, role, is_blocked, created_at FROM users WHERE id = ?', [userId]);
   if (!u) fail(404, 'Пользователь не найден');
   const messages = await all(
-    'SELECT id, text, from_support, created_at, staff_id, read_by_staff FROM support_messages WHERE user_id = ? ORDER BY id ASC LIMIT 1000',
+    'SELECT id, text, from_support, created_at, staff_id, read_by_staff, is_hidden, hidden_at FROM support_messages WHERE user_id = ? ORDER BY id ASC LIMIT 1000',
     [userId]
   );
   await run('UPDATE support_messages SET read_by_staff = 1 WHERE user_id = ? AND from_support = 0 AND read_by_staff = 0', [userId]);
@@ -513,6 +516,30 @@ app.post('/api/support/threads/:userId', authRequired, staffRequired, wrap(async
   res.json({ message: row });
 }));
 
+
+/* Скрытие сообщения поддержки — staff */
+app.post('/api/support/messages/:id/hide', authRequired, staffRequired, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) fail(400, 'Некорректное сообщение');
+  const m = await get('SELECT id, user_id, text, is_hidden FROM support_messages WHERE id = ?', [id]);
+  if (!m) fail(404, 'Сообщение не найдено');
+  if (Number(m.is_hidden) === 1) fail(400, 'Уже скрыто');
+  await run(
+    "UPDATE support_messages SET is_hidden = 1, hidden_by = ?, hidden_at = datetime('now') WHERE id = ? AND (is_hidden IS NULL OR is_hidden = 0)",
+    [req.user.id, id]
+  );
+  await run(
+    'INSERT INTO admin_log (actor_id, action, target_user_id, detail) VALUES (?, ?, ?, ?)',
+    [req.user.id, 'support_hide_message', m.user_id, ('#' + id + ': ' + m.text).slice(0, 200)]
+  );
+  const row = await get('SELECT id, is_hidden, hidden_at FROM support_messages WHERE id = ?', [id]);
+  res.json({ success: true, message: row });
+}));
+/* Проверка блокировки пользователя */
+async function isBlocked(userId) {
+  const row = await get('SELECT is_blocked FROM users WHERE id = ?', [userId]);
+  return Number((row && row.is_blocked) || 0) === 1;
+}
 
 /* ============ HEALTH ============ */
 app.get('/api/health', wrap(async (_req, res) => {
@@ -625,6 +652,28 @@ app.get('/api/admin/users', authRequired, staffRequired, wrap(async (req, res) =
 }));
 
 /* Смена роли — только owner */
+/* Блокировка пользователя — staff (admin не может блокировать admin/owner) */
+app.post('/api/admin/users/:id/block', authRequired, staffRequired, wrap(async (req, res) => {
+  const userId = Number(req.params.id);
+  if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
+  const blocked = req.body?.blocked === true || req.body?.blocked === 1;
+  const reason = (req.body?.reason || '').toString().trim().slice(0, 200);
+  const target = await get('SELECT id, username, role, is_blocked FROM users WHERE id = ?', [userId]);
+  if (!target) fail(404, 'Пользователь не найден');
+  if (userId === req.user.id) fail(400, 'Нельзя заблокировать самого себя');
+  if (target.role === 'owner') fail(403, 'Нельзя заблокировать owner');
+  if (target.role === 'admin' && req.user.role !== 'owner')
+    fail(403, 'Только owner может блокировать администратора');
+  if (Number(target.is_blocked || 0) === (blocked ? 1 : 0))
+    fail(400, blocked ? 'Пользователь уже заблокирован' : 'Пользователь не заблокирован');
+  await run('UPDATE users SET is_blocked = ? WHERE id = ?', [blocked ? 1 : 0, userId]);
+  await run(
+    'INSERT INTO admin_log (actor_id, action, target_user_id, detail) VALUES (?, ?, ?, ?)',
+    [req.user.id, blocked ? 'support_block_user' : 'support_unblock_user', userId, reason || 'без причины']
+  );
+  res.json({ success: true, user: { id: userId, username: target.username, is_blocked: blocked ? 1 : 0 } });
+}));
+
 app.post('/api/admin/users/:id/role', authRequired, ownerRequired, wrap(async (req, res) => {
   const userId = Number(req.params.id);
   if (!Number.isInteger(userId) || userId <= 0) fail(400, 'Некорректный пользователь');
