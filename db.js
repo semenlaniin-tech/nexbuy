@@ -24,7 +24,7 @@ async function resetClient() {
   console.warn('[db] client recreated');
 }
 
-const QUERY_TIMEOUT_MS = 12000;
+const QUERY_TIMEOUT_MS = 25000;
 
 /* Обёртка над execute с таймаутом. Возврат при таймауте → код ETIMEDOUT,
    срабатывает withRetry, клиент пересоздаётся, следующий attempt идёт на новом. */
@@ -95,19 +95,23 @@ const run = async (sql, p = []) => {
 };
 
 const get = async (sql, p = []) => {
+  const inTx = Boolean(als.getStore());
   const currentExecutor = () => als.getStore() || client;
-  return withRetry(async () => {
+  const attempt = async () => {
     const r = await execWithTimeout(currentExecutor(), sql, p);
     return r.rows[0];
-  });
+  };
+  return inTx ? attempt() : withRetry(attempt);
 };
 
 const all = async (sql, p = []) => {
+  const inTx = Boolean(als.getStore());
   const currentExecutor = () => als.getStore() || client;
-  return withRetry(async () => {
+  const attempt = async () => {
     const r = await execWithTimeout(currentExecutor(), sql, p);
     return r.rows;
-  });
+  };
+  return inTx ? attempt() : withRetry(attempt);
 };
 
 /* ===== транзакция ===== */

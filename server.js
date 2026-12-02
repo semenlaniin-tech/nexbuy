@@ -122,6 +122,7 @@ async function initDb() {
     image TEXT,
     seller_id INTEGER NOT NULL REFERENCES users(id),
     status TEXT NOT NULL DEFAULT 'active',
+    stock INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
   await run(`CREATE TABLE IF NOT EXISTS deals (
@@ -155,6 +156,9 @@ async function initDb() {
     from_support INTEGER NOT NULL DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
+  const pc = await all(`PRAGMA table_info(products)`);
+  if (!pc.some((c) => c.name === 'stock'))
+    await run(`ALTER TABLE products ADD COLUMN stock INTEGER NOT NULL DEFAULT 1`);
   await run(`CREATE INDEX IF NOT EXISTS idx_products_status ON products(status)`);
   await run(`CREATE INDEX IF NOT EXISTS idx_products_seller ON products(seller_id)`);
   await run(`CREATE INDEX IF NOT EXISTS idx_deals_buyer ON deals(buyer_id)`);
@@ -220,7 +224,7 @@ app.get('/api/products', wrap(async (req, res) => {
   const q = (req.query.q || '').toString().trim();
   const category = (req.query.category || '').toString().trim();
   const params = [];
-  let sql = `SELECT p.id, p.title, p.price, p.description, p.category, p.image,
+  let sql = `SELECT p.id, p.title, p.price, p.description, p.category, p.image, p.stock,
                     p.seller_id, p.created_at, u.username AS seller
              FROM products p
              JOIN users u ON u.id = p.seller_id
@@ -251,7 +255,7 @@ app.get('/api/my/products', authRequired, wrap(async (req, res) => {
 
 app.post('/api/products', authRequired, upload.single('image'), wrap(async (req, res) => {
   if (await isBlocked(req.user.id)) fail(403, 'Аккаунт заблокирован');
-  const { title, price, description, category } = req.body || {};
+  const { title, price, description, category, stock } = req.body || {};
   if (typeof title !== 'string' || title.trim().length < 3 || title.trim().length > 100)
     fail(400, 'Название 3-100 символов');
   const priceNum = Number(price);
@@ -259,12 +263,15 @@ app.post('/api/products', authRequired, upload.single('image'), wrap(async (req,
     fail(400, 'Цена от 1 до 10 000 000');
   if (category && !CATEGORIES.includes(category))
     fail(400, 'Неизвестная категория');
+  const stockNum = Math.round(Number(stock === undefined || stock === '' ? 1 : stock));
+  if (!Number.isInteger(stockNum) || stockNum < 1 || stockNum > 1000)
+    fail(400, 'Количество от 1 до 1000');
   if (!req.file) fail(400, 'Добавьте фото товара');
   const imageUrl = await saveUpload(req.file, 'products');
   const r = await run(
-    `INSERT INTO products (title, price, description, category, image, seller_id, status)
-     VALUES (?, ?, ?, ?, ?, ?, 'active')`,
-    [title.trim(), Math.round(priceNum), (description || '').toString().slice(0, 2000), category || 'gift', imageUrl, req.user.id]
+    `INSERT INTO products (title, price, description, category, image, seller_id, status, stock)
+     VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
+    [title.trim(), Math.round(priceNum), (description || '').toString().slice(0, 2000), category || 'gift', imageUrl, req.user.id, stockNum]
   );
   res.json({ id: r.lastID });
 }));
@@ -273,38 +280,56 @@ app.post('/api/products', authRequired, upload.single('image'), wrap(async (req,
 app.post('/api/products/:id/buy', authRequired, wrap(async (req, res) => {
   if (await isBlocked(req.user.id)) fail(403, 'Аккаунт заблокирован');
   const productId = Number(req.params.id);
-  const result = await tx(async () => {
-    const p = await get('SELECT * FROM products WHERE id = ?', [productId]);
-    if (!p) fail(404, 'Товар не найден');
-    if (p.status !== 'active') fail(409, 'Товар уже продан');
-    if (p.seller_id === req.user.id) fail(400, 'Нельзя купить собственный товар');
-    const buyer = await get('SELECT balance FROM users WHERE id = ?', [req.user.id]);
-    if (!buyer || buyer.balance < p.price) fail(400, 'Недостаточно средств');
-    const claim = await run(
-      `UPDATE products SET status = 'sold' WHERE id = ? AND status = 'active'`,
-      [p.id]
-    );
-    if (claim.changes !== 1) fail(409, 'Товар только что куплен другим пользователем');
-    const debit = await run(
-      `UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
-      [p.price, req.user.id, p.price]
-    );
-    if (debit.changes !== 1) fail(400, 'Недостаточно средств');
+  if (!Number.isInteger(productId) || productId <= 0) fail(400, 'Некорректный товар');
+
+  const p = await get('SELECT * FROM products WHERE id = ?', [productId]);
+  if (!p) fail(404, 'Товар не найден');
+  if (p.status !== 'active') fail(409, 'Товар уже продан');
+  if (Number(p.stock || 0) < 1) fail(409, 'Товар распродан');
+  if (p.seller_id === req.user.id) fail(400, 'Нельзя купить собственный товар');
+
+  /* 1. Занять единицу товара — атомарно */
+  const claim = await run(
+    `UPDATE products SET stock = stock - 1,
+            status = CASE WHEN stock - 1 <= 0 THEN 'sold' ELSE 'active' END
+     WHERE id = ? AND status = 'active' AND stock > 0`,
+    [p.id]
+  );
+  if (claim.changes !== 1) fail(409, 'Товар только что куплен другим пользователем');
+
+  /* 2. Списать деньги — атомарно; при неудаче вернуть товар */
+  const debit = await run(
+    `UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
+    [p.price, req.user.id, p.price]
+  );
+  if (debit.changes !== 1) {
+    await run(`UPDATE products SET stock = stock + 1, status = 'active' WHERE id = ?`, [p.id]).catch(() => {});
+    fail(400, 'Недостаточно средств');
+  }
+
+  /* 3. Создать сделку и историю; при сбое вернуть деньги и товар */
+  let dealId = null;
+  try {
     const deal = await run(
       `INSERT INTO deals (product_id, buyer_id, seller_id, price, status)
        VALUES (?, ?, ?, ?, 'held')`,
       [p.id, req.user.id, p.seller_id, p.price]
     );
+    dealId = deal.lastID;
     await run(
       `INSERT INTO transactions (user_id, amount, type, note)
        VALUES (?, ?, 'purchase', ?)`,
       [req.user.id, -p.price, `Покупка «${p.title}»`]
     );
-    return { dealId: deal.lastID, price: p.price, title: p.title, seller_id: p.seller_id };
-  });
-  res.json({ success: true, ...result });
-}));
+  } catch (e) {
+    if (dealId) await run('DELETE FROM deals WHERE id = ?', [dealId]).catch(() => {});
+    await run('UPDATE users SET balance = balance + ? WHERE id = ?', [p.price, req.user.id]).catch(() => {});
+    await run(`UPDATE products SET stock = stock + 1, status = 'active' WHERE id = ?`, [p.id]).catch(() => {});
+    throw e;
+  }
 
+  res.json({ success: true, dealId, price: p.price, title: p.title, seller_id: p.seller_id });
+}));
 /* ===== КОНЕЦ ЧАСТИ 2 ===== */
 /* ============ DEALS ============ */
 async function loadDealForUser(dealId, userId) {

@@ -351,6 +351,7 @@ html { overflow-x: clip; }
     <h2 style="margin-bottom:20px;">Добавить товар</h2>
     <div class="form-group"><label>Название</label><input type="text" id="newTitle" maxlength="80"></div>
     <div class="form-group"><label>Цена (₽)</label><input type="number" id="newPrice" min="10" max="500000"></div>
+    <div class="form-group"><label>Количество (шт.)</label><input type="number" id="newStock" min="1" max="1000" value="1"></div>
     <div class="form-group"><label>Категория</label>
       <select id="newCategory">
         <option value="robux">Игровая валюта</option>
@@ -699,12 +700,20 @@ async function loadProducts(query = '', category = activeCategory) {
     const price = document.createElement('div');
     price.className = 'product-price';
     price.textContent = `${p.price} ₽`;
+    let stockEl = null;
+    if (Number(p.stock) > 0) {
+      stockEl = document.createElement('div');
+      stockEl.style.cssText = 'font-size:12px;color:var(--text-muted);margin-bottom:8px';
+      stockEl.textContent = 'Осталось: ' + p.stock;
+    }
 
     const btn = document.createElement('button');
     btn.className = 'btn-buy';
     btn.textContent = 'Подробнее';
 
-    card.append(imgBox, title, price, btn);
+    card.append(imgBox, title, price);
+    if (stockEl) card.append(stockEl);
+    card.append(btn);
     grid.appendChild(card);
   }
 }
@@ -783,6 +792,7 @@ function openAddModal() {
   if (!token) { openAuthModal(); return showToast('Войдите, чтобы продавать', 'info'); }
   document.getElementById('newTitle').value = '';
   document.getElementById('newPrice').value = '';
+  document.getElementById('newStock').value = '1';
   document.getElementById('newDesc').value  = '';
   const prev = document.getElementById('imagePreview');
   prev.style.display = 'none';
@@ -806,18 +816,22 @@ async function addProduct() {
   const description = document.getElementById('newDesc').value.trim();
   const category    = document.getElementById('newCategory').value;
   const price       = parseInt(document.getElementById('newPrice').value, 10);
+  const stock       = parseInt(document.getElementById('newStock').value, 10);
   const file        = document.getElementById('newImage').files[0];
 
   if (title.length < 3)        return showToast('Название слишком короткое', 'error');
   if (description.length < 5)  return showToast('Описание слишком короткое', 'error');
   if (!Number.isInteger(price) || price < 10 || price > 500000)
     return showToast('Цена: 10–500 000 ₽', 'error');
+  if (!Number.isInteger(stock) || stock < 1 || stock > 1000)
+    return showToast('Количество: 1–1000 шт.', 'error');
 
   const fd = new FormData();
   fd.append('title', title);
   fd.append('description', description);
   fd.append('category', category);
   fd.append('price', price);
+  fd.append('stock', stock);
   if (file) fd.append('image', file);
 
   try {
