@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NexBuy - Маркетплейс игровых ценностей</title>
+<link rel="icon" type="image/svg+xml" href="/site-logo.svg">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
@@ -26,7 +27,8 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 
 /* header */
 .header { display: flex; align-items: center; justify-content: space-between; padding: 15px 40px; background: rgba(21,21,27,.95); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; gap: 15px; }
-.logo { font-size: 24px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.logo { font-size: 24px; font-weight: 800; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 9px; }
+.logo img { width: 30px; height: 30px; border-radius: 8px; display: block; }
 .logo span { color: var(--accent); }
 .search-bar { display: flex; align-items: center; background: #202028; padding: 10px 20px; border-radius: 8px; flex: 1; max-width: 500px; border: 1px solid var(--border); transition: .3s; }
 .search-bar:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(108,92,231,.2); }
@@ -205,6 +207,7 @@ html { overflow-x: clip; }
 @media (max-width: 768px) {
   .header { padding: 8px 10px; gap: 8px; flex-wrap: wrap; }
   .logo { font-size: 20px; }
+  .logo img { width: 24px; height: 24px; }
   .user-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
   .user-actions > * { flex-shrink: 0; }
   .btn-header { padding: 10px 12px; font-size: 13px; min-height: 38px; }
@@ -260,7 +263,7 @@ html { overflow-x: clip; }
 <div class="toast-container" id="toastContainer"></div>
 
 <header class="header">
-  <div class="logo" onclick="location.reload()">Nex<span>Buy</span></div>
+  <div class="logo" onclick="location.reload()"><img src="/site-logo.svg" alt="">Nex<span>Buy</span></div>
   <div class="search-bar">
     <i class="fas fa-search"></i>
     <input type="text" id="searchInput" placeholder="Поиск товаров...">
@@ -1084,7 +1087,7 @@ async function openSupportChat() {
 
 async function loadSupportMessages() {
   try {
-    const msgs = await api('/api/support/messages');
+    const msgs = toList(await api('/api/support/messages'), 'messages');
     const box = document.getElementById('supportMessages');
     box.innerHTML = '';
     if (!msgs.length) {
@@ -1339,6 +1342,11 @@ if (typeof updateHeader === 'function') {
 /* ================= STAFF SUPPORT ================= */
 let staffPollId = null;
 let staffCurrentUserId = null;
+/* SUPPORT_MODERATION_UI_V1 */
+let staffSelectionVersion = 0;
+let staffReadVersion = 0;
+let staffPollBusy = false;
+let staffModalVersion = 0;
 
 function isStaff() {
   return !!(me && (me.role === 'admin' || me.role === 'owner'));
@@ -1367,23 +1375,38 @@ function updateStaffVisibility() {
 }
 
 async function openStaffSupport() {
-  if (!isStaff()) return showToast('Недостаточно прав', 'error');
-  openModal('staffSupportModal');
-  await loadStaffThreads();
+  if (!isStaff()) return showToast("Недостаточно прав", "error");
+  openModal("staffSupportModal");
   clearInterval(staffPollId);
-  staffPollId = setInterval(() => {
-    const m = document.getElementById('staffSupportModal');
-    if (!m || m.style.display !== 'flex') { clearInterval(staffPollId); staffPollId = null; return; }
-    loadStaffThreads();
-    if (staffCurrentUserId) loadStaffMessagesOnly(staffCurrentUserId);
+  const modalVersion = ++staffModalVersion;
+  await loadStaffThreads();
+  if (modalVersion !== staffModalVersion) return;
+
+  staffPollId = setInterval(async () => {
+    const modal = document.getElementById("staffSupportModal");
+    if (modalVersion !== staffModalVersion || !modal || modal.style.display !== "flex") return;
+    if (staffPollBusy) return;
+    staffPollBusy = true;
+    try {
+      await loadStaffThreads();
+      if (modalVersion !== staffModalVersion) return;
+      if (staffCurrentUserId) await loadStaffMessagesOnly(staffCurrentUserId);
+    } finally {
+      staffPollBusy = false;
+    }
   }, 5000);
 }
 
 function closeStaffSupport() {
   clearInterval(staffPollId);
   staffPollId = null;
+  staffModalVersion++;
+  staffSelectionVersion++;
+  staffReadVersion++;
   staffCurrentUserId = null;
-  closeModal('staffSupportModal');
+  document.getElementById("staffInput").disabled = true;
+  document.getElementById("staffSendBtn").disabled = true;
+  closeModal("staffSupportModal");
 }
 
 async function loadStaffThreads() {
@@ -1425,40 +1448,92 @@ async function loadStaffThreads() {
 
 async function openStaffThread(userId) {
   staffCurrentUserId = Number(userId);
+  staffSelectionVersion++;
+  const input = document.getElementById("staffInput");
+  input.value = "";
+  input.disabled = true;
+  document.getElementById("staffSendBtn").disabled = true;
+  document.getElementById("staffChatHeader").textContent = "Загрузка обращения…";
+  document.getElementById("staffMessages").textContent = "";
+  document.getElementById("staffDeals").textContent = "";
+  await loadStaffMessagesOnly(staffCurrentUserId);
+}
+
+function renderModerationHeader(user) {
+  const head = document.getElementById("staffChatHeader");
+  head.replaceChildren();
+  head.style.flexWrap = "wrap";
+
+  const info = document.createElement("div");
+  info.style.flex = "1";
+  const name = document.createElement("div");
+  name.style.fontWeight = "700";
+  name.textContent = user.username + " (#" + user.id + ")";
+  const status = document.createElement("div");
+  status.style.cssText = "font-size:12px;color:var(--text-muted)";
+  status.textContent = "Баланс: " + user.balance + " ₽" +
+    (Number(user.is_blocked) === 1 ? " · ЗАБЛОКИРОВАН" : "");
+  info.append(name, status);
+  head.appendChild(info);
+
+  const canBlock = Number(user.id) !== Number(me?.id) &&
+    user.role !== "owner" &&
+    (user.role !== "admin" || isOwner());
+
+  if (canBlock) {
+    const button = document.createElement("button");
+    button.className = "btn-small";
+    const blocked = Number(user.is_blocked) === 1;
+    button.textContent = blocked ? "Разблокировать" : "Заблокировать";
+    button.onclick = () => changeSupportBlock(user, !blocked, button);
+    head.appendChild(button);
+  }
+}
+
+async function changeSupportBlock(user, blocked, button) {
+  const userId = Number(user.id);
+  const selection = staffSelectionVersion;
+  const question = (blocked ? "Заблокировать " : "Разблокировать ") +
+    user.username + " (#" + userId + ")?";
+  if (!confirm(question)) return;
+
+  const reason = prompt("Причина для журнала действий:", "");
+  if (reason === null) return;
+  button.disabled = true;
   try {
-    const data = await api('/api/support/threads/' + staffCurrentUserId);
-    const head = document.getElementById('staffChatHeader');
-    if (head && data.user) {
-      head.innerHTML = '';
-      const av = document.createElement('div');
-      av.className = 'chat-avatar';
-      av.style.background = 'var(--primary)';
-      av.style.color = '#fff';
-      av.textContent = (data.user.username || '?').charAt(0).toUpperCase();
-      const info = document.createElement('div');
-      const nm = document.createElement('div');
-      nm.style.fontWeight = '700';
-      nm.textContent = data.user.username + ' (#' + data.user.id + ')';
-      const sub = document.createElement('div');
-      sub.style.fontSize = '12px';
-      sub.style.color = 'var(--text-muted)';
-      sub.textContent = 'Баланс: ' + data.user.balance + ' ₽';
-      info.appendChild(nm);
-      info.appendChild(sub);
-      head.appendChild(av);
-      head.appendChild(info);
-    }
-    renderStaffMessages(data.messages);
-    renderStaffDeals(data.deals, data.user && data.user.id);
-    const inp = document.getElementById('staffInput');
-    const btn = document.getElementById('staffSendBtn');
-    if (inp) inp.disabled = false;
-    if (btn) btn.disabled = false;
-    await loadStaffThreads();
-  } catch (e) { showToast(e.message, 'error'); }
+    await api("/api/admin/users/" + userId + "/block", {
+      method: "POST",
+      body: { blocked, reason }
+    });
+    showToast(blocked ? "Пользователь заблокирован" : "Пользователь разблокирован", "success");
+    if (selection === staffSelectionVersion && userId === staffCurrentUserId)
+      await loadStaffMessagesOnly(userId);
+  } catch (e) {
+    showToast(e.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function hideSupportMessage(messageId, userId, button) {
+  const selection = staffSelectionVersion;
+  if (!confirm("Скрыть сообщение #" + messageId + "? Оригинал останется доступен сотрудникам.")) return;
+  button.disabled = true;
+  try {
+    await api("/api/support/messages/" + messageId + "/hide", { method: "POST" });
+    showToast("Сообщение скрыто", "success");
+    if (selection === staffSelectionVersion && userId === staffCurrentUserId)
+      await loadStaffMessagesOnly(userId);
+  } catch (e) {
+    showToast(e.message, "error");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 /* Последние заказы пользователя — контекст для поддержки */
+
+
 const DEAL_STATUS_RU = { held: 'в работе', completed: 'завершена', disputed: 'спор', refunded: 'возврат' };
 
 function renderStaffDeals(deals, userId) {
@@ -1493,28 +1568,66 @@ function renderStaffDeals(deals, userId) {
 }
 
 async function loadStaffMessagesOnly(userId) {
+  userId = Number(userId);
+  const selection = staffSelectionVersion;
+  const readVersion = ++staffReadVersion;
   try {
-    const data = await api('/api/support/threads/' + userId);
+    const data = await api("/api/support/threads/" + userId);
+    const modal = document.getElementById("staffSupportModal");
+    if (selection !== staffSelectionVersion ||
+        readVersion !== staffReadVersion ||
+        userId !== staffCurrentUserId ||
+        modal.style.display !== "flex") return;
+
+    if (!data.user || Number(data.user.id) !== userId)
+      throw new Error("Сервер вернул другое обращение");
+
+    renderModerationHeader(data.user);
     renderStaffMessages(data.messages);
-  } catch (e) {}
+    renderStaffDeals(data.deals, userId);
+    document.getElementById("staffInput").disabled = false;
+    document.getElementById("staffSendBtn").disabled = false;
+  } catch (e) {
+    if (selection === staffSelectionVersion && readVersion === staffReadVersion)
+      showToast(e.message, "error");
+  }
 }
 
 function renderStaffMessages(messages) {
-  const box = document.getElementById('staffMessages');
-  if (!box) return;
-  const list = toList(messages, 'messages');
-  box.innerHTML = '';
+  const box = document.getElementById("staffMessages");
+  const list = toList(messages, "messages");
+  const userId = staffCurrentUserId;
+  box.replaceChildren();
+
   if (!list.length) {
-    const p = document.createElement('p');
-    p.className = 'staff-empty';
-    p.textContent = 'Сообщений нет';
-    box.appendChild(p);
+    const empty = document.createElement("p");
+    empty.className = "staff-empty";
+    empty.textContent = "Сообщений нет";
+    box.appendChild(empty);
     return;
   }
+
   for (const m of list) {
-    const el = document.createElement('div');
-    el.className = 'message ' + (m.from_support ? 'support' : 'buyer');
-    el.textContent = m.text;
+    const el = document.createElement("div");
+    el.className = "message " + (Number(m.from_support) === 1 ? "support" : "buyer");
+
+    const content = document.createElement("div");
+    content.textContent = m.text;
+    el.appendChild(content);
+
+    if (Number(m.is_hidden) === 1) {
+      const note = document.createElement("div");
+      note.style.cssText = "font-size:11px;opacity:.75;margin-top:6px";
+      note.textContent = "Скрыто модератором · " + (m.hidden_at || "");
+      el.appendChild(note);
+    } else if (Number(m.from_support) === 0) {
+      const button = document.createElement("button");
+      button.className = "btn-small";
+      button.style.cssText = "margin-top:6px;padding:4px 8px;font-size:11px";
+      button.textContent = "Скрыть";
+      button.onclick = () => hideSupportMessage(Number(m.id), userId, button);
+      el.appendChild(button);
+    }
     box.appendChild(el);
   }
   box.scrollTop = box.scrollHeight;
@@ -1522,18 +1635,23 @@ function renderStaffMessages(messages) {
 
 async function sendStaffMessage() {
   if (!staffCurrentUserId) return;
-  const input = document.getElementById('staffInput');
-  if (!input) return;
+  const input = document.getElementById("staffInput");
   const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
+  if (!text || input.disabled) return;
+
+  const userId = staffCurrentUserId;
+  const selection = staffSelectionVersion;
+  input.value = "";
+
   try {
-    await api('/api/support/threads/' + staffCurrentUserId, { method: 'POST', body: { text } });
-    await loadStaffMessagesOnly(staffCurrentUserId);
-    await loadStaffThreads();
+    await api("/api/support/threads/" + userId, {
+      method: "POST", body: { text }
+    });
+    if (selection === staffSelectionVersion && userId === staffCurrentUserId)
+      await loadStaffMessagesOnly(userId);
   } catch (e) {
-    showToast(e.message, 'error');
-    input.value = text;
+    showToast(e.message, "error");
+    if (selection === staffSelectionVersion && !input.value) input.value = text;
   }
 }
 
