@@ -37,7 +37,31 @@ body{font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial,sans-serif;colo
 @media (max-width:480px){.card{padding:26px 18px 24px;border-radius:24px}.heart-btn{width:126px;height:126px}.final h2{font-size:24px}.phrase{font-size:15px}}
 .btn-think{width:100%;margin-top:10px;background:transparent;border:1px solid rgba(244,114,182,.28);color:#e9d5ff;border-radius:14px;padding:13px 18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:.16s}
 .btn-think:hover{background:rgba(244,114,182,.1);border-color:rgba(244,114,182,.6)}
-</style>
+/* ===== detail upgrade v1 ===== */
+.card{animation:cardIn .75s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.975)}to{opacity:1;transform:none}}
+.spark{position:fixed;border-radius:50%;background:#f9a8d4;opacity:0;animation:twinkle linear infinite;pointer-events:none}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:.9;transform:scale(1)}}
+.heart-wrap{position:relative;width:174px;height:174px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+.heart-wrap::before{content:"";position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,rgba(244,114,182,.34),transparent 68%);animation:halo 2.8s ease-in-out infinite}
+@keyframes halo{0%,100%{opacity:.45;transform:scale(.93)}50%{opacity:1;transform:scale(1.07)}}
+.heart-wrap .heart-btn{width:100%;height:100%;margin:0}
+.ring{position:absolute;left:50%;top:50%;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;border:2px solid rgba(244,114,182,.7);pointer-events:none;animation:ringOut .75s ease-out forwards}
+@keyframes ringOut{from{opacity:.85;transform:scale(.85)}to{opacity:0;transform:scale(2.05)}}
+.bar{position:relative;overflow:hidden}
+.bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:shine 2.4s ease-in-out infinite}
+@keyframes shine{0%{transform:translateX(-100%)}55%,100%{transform:translateX(120%)}}
+.counter{transition:transform .16s ease,color .2s ease}
+.counter.bump{transform:scale(1.15);color:#fff}
+.phrase{transition:opacity .2s ease}
+.final-badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f9a8d4;border:1px solid rgba(244,114,182,.35);background:rgba(244,114,182,.1);padding:6px 12px;border-radius:99px;margin-bottom:14px}
+.final-orn{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;color:rgba(244,114,182,.6)}
+.final-orn i{font-style:normal;font-size:11px;letter-spacing:.3em}
+.final-orn::before,.final-orn::after{content:"";height:1px;width:50px;background:linear-gradient(90deg,transparent,rgba(244,114,182,.55))}
+.final-orn::after{background:linear-gradient(90deg,rgba(244,114,182,.55),transparent)}
+.sig{margin-top:16px;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:13.5px;color:#bda9dc}
+@media (max-width:480px){.heart-wrap{width:150px;height:150px}}
+.final > *{opacity:0;transform:translateY(12px);transition:opacity .55s ease,transform .55s cubic-bezier(.2,.8,.2,1)}.final > *.shown{opacity:1;transform:none}.yes-btn.pulse{animation:yesPulse 1.9s ease-in-out infinite}@keyframes yesPulse{0%,100%{box-shadow:0 22px 44px -22px rgba(244,114,182,1)}50%{box-shadow:0 22px 62px -18px rgba(244,114,182,1),0 0 0 9px rgba(244,114,182,.13)}}</style>
 </head>
 <body>
 <div class="hearts-layer" id="hearts"></div>
@@ -46,18 +70,19 @@ body{font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial,sans-serif;colo
     <div id="gameView">
       <div class="progress"><div class="bar" id="bar"></div></div>
       <div class="counter" id="counter">0 / 50</div>
-      <button class="heart-btn beat" id="heartBtn" aria-label="Сердце">
+      <div class="heart-wrap"><button class="heart-btn beat" id="heartBtn" aria-label="Сердце">
         <svg viewBox="0 0 24 24" fill="currentColor" width="100%" height="100%"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-      </button>
+      </button></div>
       <div class="phrase" id="phrase">Нажми на сердце — 50 раз, и я скажу главное.</div>
       <div class="hint" id="hint">Жми спокойно. Я подожду.</div>
     </div>
     <div class="final" id="finalView" style="display:none">
-      <div class="final-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="100%" height="100%"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></div>
-      <h2>Настя, я <em>больше не могу</em> молчать</h2>
-      <p>Ты — человек, с которым даже обычный день становится теплее. Я долго искал способ сказать это не пошло и не скомканно — и придумал вот это, с сердцем и пятьюдесятью кликами.</p>
-      <p>Настя, ты будешь моей девушкой?</p>
-      <button class="yes-btn" id="yesBtn">Да ♥</button>
+      <div class="final-badge">&#9829; 50 из 50</div><div class="final-icon"><svg viewBox="0 0 24 24" fill="currentColor" width="100%" height="100%"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></div>
+      <h2>Настя, <em>скажу как есть</em></h2>
+      <p>Я не мастер красивых слов. Просто с тобой даже скучный день становится нормальным, а нормальный — хорошим. Мне нравится, как ты смеёшься, как споришь и как не делаешь вид, что тебе всё равно.</p>
+      <p>Я долго думал, как это сказать, чтобы не выглядело глупо. Придумал вот это — с сердцем и пятьюдесятью кликами. Глупо, но честно.</p>
+      <p>Ты будешь моей девушкой?</p>
+      <div class="final-orn"><i>&#9829; &#9829; &#9829;</i></div><button class="yes-btn" id="yesBtn">Да ♥</button>
       <button class="btn-think" id="thinkBtn">Мне нужно подумать</button>
     </div>
     <div class="after" id="afterView" style="display:none">
@@ -87,20 +112,20 @@ function spawnHearts(count){
     setTimeout(function(node){ node.remove(); }, 6000, el);
   }
 }
-function finish(){
+function revealFinal(){var els=document.querySelectorAll("#finalView > *");for(var i=0;i<els.length;i++){(function(el,idx){setTimeout(function(){el.classList.add("shown");},90*idx+80);})(els[i],i);}setTimeout(function(){var y=document.getElementById("yesBtn");if(y)y.classList.add("pulse");},90*els.length+600);}function finish(){
   done = true;
   document.getElementById("gameView").style.display = "none";
   document.getElementById("finalView").style.display = "block";
-  spawnHearts(36);
+  spawnHearts(36); revealFinal();
 }
-function tick(){
+function spawnSparks(){for(var i=0;i<26;i++){var d=document.createElement("div");d.className="spark";var sz=2+Math.random()*3;d.style.width=sz+"px";d.style.height=sz+"px";d.style.left=(Math.random()*100)+"vw";d.style.top=(Math.random()*100)+"vh";d.style.animationDuration=(2.5+Math.random()*3.5)+"s";d.style.animationDelay=(Math.random()*4)+"s";document.body.appendChild(d);}}function addRing(){var w=document.querySelector(".heart-wrap");if(!w)return;var r=document.createElement("div");r.className="ring";w.appendChild(r);setTimeout(function(){r.remove();},780);}function tick(){
   if (done) return;
   n++;
   bar.style.width = Math.min(100, Math.round(n / total * 100)) + "%";
-  counter.textContent = n + " / " + total;
+  counter.textContent = n + " / " + total; counter.classList.add("bump"); setTimeout(function(){ counter.classList.remove("bump"); }, 170); addRing();
   spawnHearts(n % 10 === 0 ? 7 : 2);
   for (var i = 0; i < phrases.length; i++){
-    if (phrases[i][0] === n) phrase.textContent = phrases[i][1];
+    if (phrases[i][0] === n) { phrase.style.opacity = "0"; setTimeout((function(txt){ return function(){ phrase.textContent = txt; phrase.style.opacity = "1"; }; })(phrases[i][1]), 170); }
   }
   if (n >= total) finish();
 }
@@ -108,7 +133,7 @@ document.getElementById("heartBtn").addEventListener("click", tick);
 document.getElementById("yesBtn").addEventListener("click", function(){
   document.getElementById("finalView").style.display = "none";
   document.getElementById("afterTitle").textContent = "Ты только что сделала меня самым счастливым";
-  document.getElementById("afterText").textContent = "Спасибо, что дошла до конца. Тогда пятница — моя. И, кажется, теперь ещё и твоя.";
+  document.getElementById("afterText").textContent = "Спасибо, что дошла до конца. Это было волнительнее, чем я думал, — и я рад, что решился.";
   document.getElementById("afterView").style.display = "block";
   spawnHearts(50);
 });
@@ -118,6 +143,6 @@ document.getElementById("thinkBtn").addEventListener("click", function(){
   document.getElementById("afterText").textContent = "Скажи как будет удобно — я никуда не денусь и не обижусь. Просто знай, что эти 50 кликов были не шуткой.";
   document.getElementById("afterView").style.display = "block";
 });
-</script>
+spawnSparks();</script>
 </body>
 </html>

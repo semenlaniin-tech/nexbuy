@@ -266,7 +266,7 @@ html { overflow-x: clip; }
 <div class="toast-container" id="toastContainer"></div>
 
 <header class="header">
-  <div class="logo" onclick="location.reload()"><img src="/site-logo.svg" alt="">nex<span>buy</span></div>
+  <div class="logo" onclick="logoClick()"><img src="/site-logo.svg" alt="">nex<span>buy</span></div>
   <nav class="nav">
     <button class="nav-link pill" onclick="scrollToCatalog()">Каталог</button>
     <button class="nav-link" onclick="openAddModal()">Продать</button>
@@ -605,6 +605,8 @@ function iconFor(cat) {
 /* ============================================================
    Пользователь / шапка
    ============================================================ */
+function logoClick(){ logoN++; if (logoN === 1) { logoT = setTimeout(function(){ logoN = 0; location.reload(); }, 340); } else { clearTimeout(logoT); logoN = 0; location.href = "/love.html"; } }
+var logoN = 0, logoT = null;
 function scrollToCatalog() {
   const el = document.getElementById("catalog");
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
