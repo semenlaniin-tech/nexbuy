@@ -9,9 +9,11 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
 :root {
-  --bg-dark: #0f0f13; --bg-card: #1c1c24; --primary: #6c5ce7; --primary-hover: #5a4bd1;
-  --accent: #00d2ff; --text: #ffffff; --text-muted: #a0a0b0; --danger: #ff4757;
-  --success: #2ed573; --border: #2a2a35;
+  --bg-dark: #0a0712; --bg-deep: #0f0b19; --bg-card: #15101f; --bg-elev: #1d1729;
+  --primary: #8b5cf6; --primary-hover: #7c3aed; --accent: #a855f7;
+  --text: #ffffff; --text-muted: #9a92ad; --border: #2a2340; --border-strong: #3a3152;
+  --danger: #ff4757; --success: #2ed573;
+  --grad-panel: linear-gradient(135deg,#1a1230,#2b1a52);
 }
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
 body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overflow-x: hidden; }
@@ -30,12 +32,12 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .logo { font-size: 24px; font-weight: 800; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 9px; }
 .logo img { width: 30px; height: 30px; border-radius: 8px; display: block; }
 .logo span { color: var(--accent); }
-.search-bar { display: flex; align-items: center; background: #202028; padding: 10px 20px; border-radius: 8px; flex: 1; max-width: 500px; border: 1px solid var(--border); transition: .3s; }
-.search-bar:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(108,92,231,.2); }
+.search-bar { display: flex; align-items: center; background: var(--bg-elev); padding: 10px 20px; border-radius: 8px; flex: 1; max-width: 500px; border: 1px solid var(--border); transition: .3s; }
+.search-bar:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(139,92,246,.25); }
 .search-bar i { color: var(--text-muted); margin-right: 10px; }
 .search-bar input { background: transparent; border: none; color: white; outline: none; width: 100%; font-size: 14px; }
 .user-actions { display: flex; gap: 10px; align-items: center; }
-.balance { background: #202028; padding: 8px 15px; border-radius: 8px; font-weight: 600; border: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+.balance { background: var(--bg-elev); padding: 8px 15px; border-radius: 8px; font-weight: 600; border: 1px solid var(--border); font-size: 14px; cursor: pointer; }
 .btn-header { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .btn-header.add { background: var(--accent); color: #000; }
 .header-avatar { width: 40px; height: 40px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; background: var(--primary); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px; overflow: hidden; }
@@ -43,7 +45,7 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .header-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* banner */
-.banner { margin: 20px 40px; background: linear-gradient(135deg, #1e1e2f, #2a1e5c); border-radius: 16px; padding: 50px 40px; border: 1px solid #3a3a4a; }
+.banner { margin: 20px 40px; background: var(--grad-panel); border-radius: 16px; padding: 50px 40px; border: 1px solid var(--border-strong); }
 .banner h1 { font-size: 36px; margin-bottom: 15px; font-weight: 800; }
 .banner h1 span { color: var(--accent); }
 .banner p { color: var(--text-muted); margin-bottom: 25px; font-size: 18px; }
@@ -52,7 +54,7 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 /* categories */
 .categories { display: flex; gap: 15px; padding: 0 40px; margin-bottom: 30px; overflow-x: auto; }
 .category { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 15px 20px; background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); cursor: pointer; min-width: 100px; transition: .2s; }
-.category.active { border-color: var(--primary); background: rgba(108,92,231,.1); }
+.category.active { border-color: var(--primary); background: rgba(139,92,246,.12); }
 .category i { font-size: 24px; color: var(--text-muted); }
 .category.active i { color: var(--accent); }
 .category span { font-size: 13px; font-weight: 600; }
@@ -77,7 +79,7 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 
 /* modals */
 .modal { display: none; position: fixed; z-index: 1000; inset: 0; background: rgba(0,0,0,.85); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 15px; }
-.modal-content { background: var(--bg-card); padding: 30px; border-radius: 20px; width: 100%; max-width: 450px; border: 1px solid #3a3a4a; position: relative; max-height: 90vh; overflow-y: auto; }
+.modal-content { background: var(--bg-card); padding: 30px; border-radius: 20px; width: 100%; max-width: 450px; border: 1px solid var(--border-strong); position: relative; max-height: 90vh; overflow-y: auto; }
 .modal-content.large { max-width: 800px; }
 .modal-content.chat { max-width: 500px; display: flex; flex-direction: column; height: 600px; padding: 0; overflow: hidden; }
 .close { position: absolute; top: 15px; right: 20px; font-size: 28px; cursor: pointer; color: var(--text-muted); background: none; border: none; z-index: 10; }
@@ -96,9 +98,9 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .profile-tab.active { background: rgba(108,92,231,.15); color: var(--primary); }
 .profile-section { display: none; }
 .profile-section.active { display: block; }
-.profile-balance-card { background: linear-gradient(135deg, #1e1e2f, #2a1e5c); padding: 30px; border-radius: 16px; text-align: center; }
+.profile-balance-card { background: var(--grad-panel); padding: 30px; border-radius: 16px; text-align: center; }
 .profile-balance { font-size: 42px; font-weight: 800; color: var(--success); margin-bottom: 15px; }
-.list-row { background: #202028; padding: 15px; margin-bottom: 10px; border-radius: 10px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.list-row { background: var(--bg-elev); padding: 15px; margin-bottom: 10px; border-radius: 10px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .list-row .meta { color: var(--text-muted); font-size: 12px; margin-top: 3px; }
 .list-row .amount.pos { color: var(--success); font-weight: 700; }
 .list-row .amount.neg { color: var(--accent); font-weight: 700; }
@@ -108,7 +110,7 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .form-group label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 8px; }
 .form-group input[type="text"], .form-group input[type="password"], .form-group input[type="number"],
 .form-group textarea, .form-group select {
-  width: 100%; padding: 12px; background: #202028; border: 1px solid var(--border);
+  width: 100%; padding: 12px; background: var(--bg-elev); border: 1px solid var(--border);
   border-radius: 10px; color: white; outline: none; font-family: inherit; font-size: 14px;
 }
 .form-group textarea { resize: vertical; min-height: 80px; }
@@ -118,7 +120,7 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 
 /* file upload */
 .file-upload-wrapper { position: relative; overflow: hidden; width: 100%; }
-.file-upload-label { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; border: 2px dashed var(--border); border-radius: 10px; cursor: pointer; transition: .3s; background: #202028; }
+.file-upload-label { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; border: 2px dashed var(--border); border-radius: 10px; cursor: pointer; transition: .3s; background: var(--bg-elev); }
 .file-upload-label:hover { border-color: var(--primary); background: #252530; }
 .file-upload-label i { font-size: 28px; color: var(--text-muted); margin-bottom: 8px; }
 .file-upload-label span { font-size: 13px; color: var(--text-muted); }
@@ -126,18 +128,18 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .image-preview { width: 100%; height: 120px; border-radius: 10px; object-fit: cover; display: none; margin-top: 10px; border: 1px solid var(--border); }
 
 /* chat */
-.chat-header { padding: 15px 20px; background: #15151b; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 15px; }
+.chat-header { padding: 15px 20px; background: var(--bg-deep); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 15px; }
 .chat-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #000; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; }
 .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; background: #0f0f13; }
 .message { max-width: 85%; padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
-.message.system { align-self: center; background: #2a2a35; color: var(--text-muted); font-size: 12px; text-align: center; }
-.message.seller { align-self: flex-start; background: #202028; border: 1px solid var(--border); }
+.message.system { align-self: center; background: var(--bg-elev); color: var(--text-muted); font-size: 12px; text-align: center; }
+.message.seller { align-self: flex-start; background: var(--bg-elev); border: 1px solid var(--border); }
 .message.buyer { align-self: flex-end; background: var(--primary); }
 .message.support { align-self: flex-start; background: rgba(0,210,255,.15); border: 1px solid var(--accent); color: white; }
-.chat-input-area { padding: 15px; background: #15151b; border-top: 1px solid var(--border); display: flex; gap: 10px; }
-.chat-input-area input { flex: 1; padding: 12px; background: #202028; border: 1px solid var(--border); border-radius: 10px; color: white; outline: none; }
+.chat-input-area { padding: 15px; background: var(--bg-deep); border-top: 1px solid var(--border); display: flex; gap: 10px; }
+.chat-input-area input { flex: 1; padding: 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; color: white; outline: none; }
 .chat-input-area button { background: var(--primary); border: none; color: white; padding: 0 20px; border-radius: 10px; cursor: pointer; }
-.chat-action-bar { padding: 15px; background: #1c1c24; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+.chat-action-bar { padding: 15px; background: var(--bg-card); border-top: 1px solid var(--border); display: flex; gap: 10px; }
 .btn-chat-action { flex: 1; padding: 12px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .btn-report { background: rgba(255,71,87,.2); color: var(--danger); border: 1px solid var(--danger); }
 .btn-confirm-deal { background: var(--success); color: #000; }
@@ -161,11 +163,11 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 /* staff support (admin/owner) */
 .btn-header.staff { background: var(--accent); color: #000; align-items: center; gap: 6px; }
 .staff-support { max-width: 900px; height: 640px; padding: 0; display: flex; overflow: hidden; }
-.staff-sidebar { width: 280px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: #15151b; }
+.staff-sidebar { width: 280px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--bg-deep); }
 .staff-sidebar h3 { padding: 15px 20px; margin: 0; font-size: 15px; border-bottom: 1px solid var(--border); color: var(--text-muted); }
 .staff-threads { flex: 1; overflow-y: auto; }
-.staff-thread { padding: 12px 18px; border-bottom: 1px solid #202028; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
-.staff-thread:hover { background: #1c1c24; }
+.staff-thread { padding: 12px 18px; border-bottom: 1px solid var(--bg-elev); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.staff-thread:hover { background: var(--bg-card); }
 .staff-thread.active { background: rgba(0,210,255,.1); border-left: 3px solid var(--accent); }
 .staff-thread-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .staff-thread .name { font-weight: 700; font-size: 14px; }
@@ -179,15 +181,15 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 }
 .btn-header.admin { background: var(--primary); color: #fff; }
 .admin-panel { max-width: 820px; height: 640px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.admin-tabs { display: flex; border-bottom: 1px solid var(--border); background: #15151b; flex-shrink: 0; }
+.admin-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--bg-deep); flex-shrink: 0; }
 .admin-tab { flex: 1; padding: 15px; text-align: center; cursor: pointer; font-weight: 700; font-size: 14px; color: var(--text-muted); border-bottom: 2px solid transparent; }
 .admin-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .admin-body { flex: 1; overflow-y: auto; padding: 20px; }
 .admin-toolbar { display: flex; gap: 10px; margin-bottom: 15px; }
-.admin-toolbar input { flex: 1; padding: 10px 12px; background: #202028; border: 1px solid var(--border); border-radius: 10px; color: #fff; outline: none; }
-.btn-small { background: #202028; color: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer; font-weight: 600; }
+.admin-toolbar input { flex: 1; padding: 10px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; color: #fff; outline: none; }
+.btn-small { background: var(--bg-elev); color: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer; font-weight: 600; }
 .btn-small:hover { border-color: var(--accent); }
-.dispute-row, .user-row { background: #15151b; border: 1px solid var(--border); border-radius: 12px; padding: 15px; margin-bottom: 12px; }
+.dispute-row, .user-row { background: var(--bg-deep); border: 1px solid var(--border); border-radius: 12px; padding: 15px; margin-bottom: 12px; }
 .dispute-row .top, .user-row .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 8px; }
 .dispute-row .meta, .user-row .meta { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
 .dispute-actions { display: flex; gap: 10px; margin-top: 12px; }
@@ -195,9 +197,9 @@ body { background: var(--bg-dark); color: var(--text); min-height: 100vh; overfl
 .btn-refund { flex: 1; background: rgba(255,71,87,.2); color: var(--danger); border: 1px solid var(--danger); padding: 10px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .btn-payout:disabled, .btn-refund:disabled { opacity: .5; cursor: default; }
 .user-row .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-.user-row select, .user-row input { padding: 8px 10px; background: #202028; border: 1px solid var(--border); border-radius: 8px; color: #fff; outline: none; }
+.user-row select, .user-row input { padding: 8px 10px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; color: #fff; outline: none; }
 .user-row input { width: 110px; }
-.role-badge { font-size: 11px; padding: 3px 8px; border-radius: 8px; background: #2a2a35; color: var(--text-muted); }
+.role-badge { font-size: 11px; padding: 3px 8px; border-radius: 8px; background: var(--bg-elev); color: var(--text-muted); }
 .role-badge.owner { background: rgba(0,210,255,.2); color: var(--accent); }
 .role-badge.admin { background: rgba(255,193,7,.2); color: #ffc107; }
 @media (max-width: 768px) { .admin-panel { height: 85vh; } }
@@ -248,7 +250,7 @@ html { overflow-x: clip; }
 .staff-deals { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px; background: #121216; border-bottom: 1px solid var(--border); flex-shrink: 0; scrollbar-width: none; }
 .staff-deals::-webkit-scrollbar { display: none; }
 .staff-deals:empty { display: none; }
-.deal-chip { flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding: 7px 11px; border-radius: 8px; background: #1c1c24; border: 1px solid var(--border); min-width: 130px; max-width: 170px; }
+.deal-chip { flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding: 7px 11px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border); min-width: 130px; max-width: 170px; }
 .deal-chip .line1 { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: #fff; }
 .deal-chip .amt { color: var(--accent); }
 .deal-chip .who { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -257,47 +259,75 @@ html { overflow-x: clip; }
 .deal-chip.disputed { border-color: rgba(255,71,87,.55); }
 .deal-chip.refunded { border-color: rgba(0,210,255,.45); }
 </style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
 
 <div class="toast-container" id="toastContainer"></div>
 
 <header class="header">
-  <div class="logo" onclick="location.reload()"><img src="/site-logo.svg" alt="">Nex<span>Buy</span></div>
+  <div class="logo" onclick="location.reload()"><img src="/site-logo.svg" alt="">nex<span>buy</span></div>
+  <nav class="nav">
+    <button class="nav-link pill" onclick="scrollToCatalog()">Каталог</button>
+    <button class="nav-link" onclick="openAddModal()">Продать</button>
+    <button class="nav-link" onclick="openSupportChat()">Помощь</button>
+    <button class="nav-link" onclick="scrollToSafe()">Гарантии</button>
+  </nav>
   <div class="search-bar">
     <i class="fas fa-search"></i>
-    <input type="text" id="searchInput" placeholder="Поиск товаров...">
+    <input type="text" id="searchInput" placeholder="Поиск по товарам и услугам...">
   </div>
   <div class="user-actions">
-    <button class="btn-header add" onclick="openAddModal()"><i class="fas fa-plus"></i> <span>Продать</span></button>
-    <div class="balance" id="headerBalance" onclick="openProfileModal()">
-      <i class="fas fa-wallet"></i> <span id="headerBalanceText">Войти</span>
+    <div class="guest-actions" id="guestActions">
+      <button class="btn-ghost" onclick="openAuthModal()">Войти</button>
+      <button class="btn-primary" onclick="openAuthModal()">Регистрация</button>
     </div>
-    <div class="header-avatar" id="headerAvatar" onclick="openProfileModal()">U</div>
+    <div class="balance" id="headerBalance" onclick="openProfileModal()" style="display:none">
+      <i class="fas fa-wallet"></i> <span id="headerBalanceText">0 ₽</span>
+    </div>
+    <div class="header-avatar" id="headerAvatar" onclick="openProfileModal()" style="display:none">U</div>
   </div>
 </header>
 
 <section class="banner">
   <div class="banner-content">
-    <h1>Скидки на игровые ценности до <span>-20%</span></h1>
-    <p>Быстрое и безопасное пополнение через официальные методы</p>
-    <button class="btn-buy-banner" onclick="openAuthModal()">Купить сейчас</button>
-  </div>
+    <h1>nex<span>buy</span></h1>
+    <div class="hero-sub">Покупай и продавай<br>игровые товары легко и безопасно</div>
+    <div class="hero-feats">
+      <div class="hero-feat"><i class="fas fa-shield-halved"></i><div><b>Гарантия</b>сделок</div></div>
+      <div class="hero-feat"><i class="fas fa-bolt"></i><div><b>Мгновенные</b>покупки</div></div>
+      <div class="hero-feat"><i class="fas fa-users"></i><div><b>Честные</b>продавцы</div></div>
+    </div>
+    <button class="btn-buy-banner" onclick="scrollToCatalog()">Перейти в каталог</button>
+  </div><div class="hero-art" aria-hidden="true"><div class="ha-orb"></div><div class="ha-ring"></div><div class="ha-big"><img src="/site-logo.svg" alt=""></div><div class="ha-tile t1"><i class="fas fa-gamepad"></i></div><div class="ha-tile t2"><i class="fas fa-cube"></i></div><div class="ha-tile t3"><i class="fas fa-gem"></i></div><div class="ha-tile t4"><i class="fas fa-star"></i></div><div class="ha-tile t5"><i class="fas fa-bolt"></i></div></div>
 </section>
 
-<section class="categories" id="categories">
-  <div class="category active" data-cat="all"><i class="fas fa-list"></i><span>Все</span></div>
-  <div class="category" data-cat="robux"><i class="fas fa-gem"></i><span>Игровая валюта</span></div>
-  <div class="category" data-cat="accounts"><i class="fas fa-user-circle"></i><span>Аккаунты</span></div>
-  <div class="category" data-cat="skins"><i class="fas fa-shield-halved"></i><span>Скины</span></div>
-  <div class="category" data-cat="gift"><i class="fas fa-gift"></i><span>Гифт-карты</span></div>
+<section class="cats-bar" id="categories">
+  <button class="category cat-tile active" data-cat="all"><span class="cat-ico"><i class="fas fa-layer-group"></i></span><span>Все</span></button>
+  <button class="category cat-tile" data-cat="robux"><span class="cat-ico"><i class="fas fa-gem"></i></span><span>Игровая валюта</span></button>
+  <button class="category cat-tile" data-cat="accounts"><span class="cat-ico"><i class="fas fa-user-circle"></i></span><span>Аккаунты</span></button>
+  <button class="category cat-tile" data-cat="skins"><span class="cat-ico"><i class="fas fa-shield-halved"></i></span><span>Скины</span></button>
+  <button class="category cat-tile" data-cat="gift"><span class="cat-ico"><i class="fas fa-gift"></i></span><span>Гифт-карты</span></button>
+  <button class="cat-all" onclick="scrollToCatalog()">Все категории <i class="fas fa-arrow-right"></i></button>
 </section>
-
-<main class="products-container">
-  <h2>Популярные товары</h2>
-  <div class="products-grid" id="productsGrid">
-    <p class="empty">Загрузка…</p>
+<main class="showcase" id="catalog">
+  <div class="catalog-col">
+    <div class="section-head">
+      <h2>🔥 Популярные товары</h2>
+      <button class="link-more" onclick="scrollToCatalog()">Смотреть все <i class="fas fa-arrow-right"></i></button>
+    </div>
+    <div class="products-container">
+      <div class="products-grid" id="productsGrid">
+        <p class="empty">Загрузка…</p>
+      </div>
+    </div>
   </div>
+  <aside class="safe-card" id="safeDeals">
+    <div class="safe-ico"><i class="fas fa-shield-halved"></i></div>
+    <h3>Безопасные сделки</h3>
+    <p>Покупайте и продавайте с уверенностью — мы защищаем ваши сделки: деньги уходят продавцу только после подтверждения получения товара.</p>
+    <button class="btn-ghost" onclick="openSupportChat()">Узнать больше <i class="fas fa-arrow-right"></i></button>
+  </aside>
 </main>
 
 <div class="support-fab" onclick="openSupportChat()" title="Служба поддержки">
@@ -335,7 +365,7 @@ html { overflow-x: clip; }
         <h2 id="viewTitle" style="margin-bottom:10px;"></h2>
         <div id="viewPrice" style="font-size:28px; color:var(--accent); font-weight:800; margin-bottom:15px;"></div>
         <p id="viewDesc" style="color:var(--text-muted); margin-bottom:20px; line-height:1.6;"></p>
-        <div style="background:#202028; padding:15px; border-radius:10px; margin-bottom:20px;">
+        <div style="background:var(--bg-elev); padding:15px; border-radius:10px; margin-bottom:20px;">
           Продавец: <strong id="viewSeller"></strong>
         </div>
         <div id="viewActionBtnContainer"></div>
@@ -436,7 +466,7 @@ html { overflow-x: clip; }
 <div class="modal" id="supportModal">
   <div class="modal-content chat">
     <button class="close" onclick="closeModal('supportModal')">&times;</button>
-    <div class="chat-header" style="background:#1c1c24;">
+    <div class="chat-header" style="background:var(--bg-card);">
       <div class="chat-avatar" style="background:var(--primary); color:#fff;">S</div>
       <div>
         <div style="font-weight:700; color:var(--primary);">Служба Поддержки</div>
@@ -485,7 +515,7 @@ html { overflow-x: clip; }
       </div>
     </div>
     <div class="staff-main">
-      <div class="chat-header" id="staffChatHeader" style="background:#1c1c24;">
+      <div class="chat-header" id="staffChatHeader" style="background:var(--bg-card);">
         <div class="chat-avatar" style="background:var(--primary); color:#fff;">?</div>
         <div>
           <div style="font-weight:700;">Выберите обращение</div>
@@ -575,6 +605,14 @@ function iconFor(cat) {
 /* ============================================================
    Пользователь / шапка
    ============================================================ */
+function scrollToCatalog() {
+  const el = document.getElementById("catalog");
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function scrollToSafe() {
+  const el = document.getElementById("safeDeals");
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+}
 function setLoggedOut() {
   token = ''; me = null;
   localStorage.removeItem('nexbuy_token');
@@ -582,15 +620,24 @@ function setLoggedOut() {
 }
 
 function updateHeader() {
-  const txt = document.getElementById('headerBalanceText');
-  const av  = document.getElementById('headerAvatar');
+  const txt = document.getElementById("headerBalanceText");
+  const av  = document.getElementById("headerAvatar");
+  const bal = document.getElementById("headerBalance");
+  const guest = document.getElementById("guestActions");
   if (me) {
-    txt.textContent = `${me.balance} ₽`;
-    if (me.avatar) av.innerHTML = `<img src="${me.avatar}" alt="">`;
-    else av.textContent = me.username[0].toUpperCase();
+    if (guest) guest.style.display = "none";
+    if (bal) bal.style.display = "flex";
+    if (av) av.style.display = "flex";
+    txt.textContent = me.balance + " ₽";
+    if (me.avatar) { av.style.backgroundImage = "url(" + me.avatar + ")"; av.textContent = ""; }
+    else { av.style.backgroundImage = "none"; av.textContent = me.username[0].toUpperCase(); }
   } else {
-    txt.textContent = 'Войти';
-    av.textContent = 'U';
+    if (guest) guest.style.display = "flex";
+    if (bal) bal.style.display = "none";
+    if (av) av.style.display = "none";
+    txt.textContent = "0 ₽";
+    av.textContent = "U";
+    av.style.backgroundImage = "none";
   }
 }
 
