@@ -303,3 +303,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(139,92,246,.55) transparent}
 html{overflow-x:clip}
 body{overflow-x:clip;max-width:100%}
 @media (max-width:760px){.banner{overflow:hidden}.hero-art{overflow:hidden}}
+/* ===== keep cats-bar from stretching page ===== */
+.cats-bar{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+@media (max-width:760px){.cats-bar{max-width:100vw}}

@@ -1731,33 +1731,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (token) await refreshMe();
 });
 </script>
-<script>
-(function(){
-  var W = window.innerWidth;
-  var all = document.querySelectorAll("body *");
-  var bad = [];
-  for (var i = 0; i < all.length; i++) {
-    var el = all[i];
-    var r = el.getBoundingClientRect();
-    if (r.width === 0) continue;
-    var cs = getComputedStyle(el);
-    if (cs.position === "fixed") continue;
-    if (r.right > W + 1 || r.left < -1) bad.push({ el: el, r: r });
-  }
-  if (!bad.length) return;
-  var panel = document.createElement("div");
-  panel.style.cssText = "position:fixed;left:0;right:0;top:0;max-height:62vh;overflow:auto;background:#3a0000;color:#fff;font:11px monospace;z-index:99999;padding:8px;border-bottom:2px solid #f00";
-  var html = "<b>ШИРИНА ЭКРАНА: " + W + " · ВИНОВНИКОВ: " + bad.length + "</b><br>";
-  bad.slice(0, 30).forEach(function(b){
-    var t = b.el.tagName.toLowerCase();
-    var c = (typeof b.el.className === "string" && b.el.className) ? "." + b.el.className.split(" ").join(".") : "";
-    b.el.style.outline = "2px solid red";
-    html += t + c.slice(0, 44) + " | L" + Math.round(b.r.left) + " R" + Math.round(b.r.right) + " W" + Math.round(b.r.width) + "<br>";
-  });
-  panel.innerHTML = html;
-  document.body.appendChild(panel);
-})();
-</script>
+
 
 </body>
 </html>
